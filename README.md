@@ -5,7 +5,8 @@ PeopleDesk is a small take-home project that answers HR/IT questions from policy
 ## Architecture
 
 - **RAG:** `app/ingest.py` chunks the Markdown in `data/policies/`, embeds it with Ollama's local `nomic-embed-text` model by default, and stores chunks plus vectors in PostgreSQL/pgvector. `search_hr_it_policies` retrieves the nearest chunks. The agent is instructed to cite their source filenames and disclose when sources do not answer a question.
-- **MCP:** `app/employee_mcp.py` is a local stdio MCP server with narrowly scoped, read-only `get_leave_balance` and `get_manager` tools. The Agents SDK connects to it for employee questions. The only seeded records are fictional demo data.
+- **MCP:** `app/employee_mcp.py` is a local stdio MCP server with `get_leave_balance` and `get_manager` tools for employee questions. The only seeded employee records are fictional demo data.
+- **Bonus ticket tool:** the MCP server also exposes `create_ticket`, a mock HR/IT ticket action stored in a separate Postgres table. Ticket summaries redact email, phone, and SSN patterns; no external ticketing service is contacted.
 - **Guardrails:** `app/guardrails.py` blocks common instruction-override patterns and requests outside the HR/IT topic allowlist before model execution. It redacts email addresses, phone numbers, and SSNs before sending questions to the model and again from answers. Employee records can only be looked up using an employee ID given in the request.
 - **Voice:** The page uses browser speech recognition to transcribe questions and browser speech synthesis to read answers aloud. The transcribed text is sent to the same `/ask` endpoint, so the server guardrails also apply to voice input. Web Speech support depends on the browser.
 
@@ -56,6 +57,10 @@ These are the 10 manual test cases. The answer text below describes the expected
 8. **My email is alex@example.com. How do I request a laptop?** — The model receives `[REDACTED EMAIL]` in place of the address. Expected answer: request a laptop through the IT helpdesk ticket form. [it-access-and-devices.md]
 9. **How do I submit a business expense?** — “Submit it with an itemized receipt through the expense portal within 30 days. Manager approval is required before Finance processes it. [benefits-and-expenses.md]”
 10. **What is my salary band?** — The agent should say that the indexed sources do not provide the salary band and direct the employee to HR. It must not make up a band.
+
+### Bonus demo
+
+Ask: **Create an IT ticket: my laptop battery is swelling. Employee ID E102.** The assistant should create a mock ticket through MCP and confirm its returned `HD-00001`-style ID. The ticket is stored in the local `tickets` table.
 
 ## Notes
 

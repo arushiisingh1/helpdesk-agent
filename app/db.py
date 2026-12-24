@@ -20,4 +20,5 @@ def init_db():
         conn.execute("CREATE TABLE IF NOT EXISTS employees (employee_id TEXT PRIMARY KEY, leave_days NUMERIC NOT NULL, manager TEXT NOT NULL)")
         embedding_dims = 1536 if os.getenv("LLM_PROVIDER", "ollama").lower() == "openai" else 768
         conn.execute(f"CREATE TABLE IF NOT EXISTS policy_chunks (id BIGSERIAL PRIMARY KEY, source TEXT NOT NULL, content TEXT NOT NULL, embedding vector({embedding_dims}) NOT NULL)")
+        conn.execute("CREATE TABLE IF NOT EXISTS tickets (ticket_id BIGSERIAL PRIMARY KEY, category TEXT NOT NULL CHECK (category IN ('HR', 'IT')), summary TEXT NOT NULL, employee_id TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())")
         conn.execute("INSERT INTO employees VALUES ('E102', 12, 'Jordan Lee'), ('E205', 7, 'Morgan Patel'), ('E311', 18, 'Taylor Kim') ON CONFLICT (employee_id) DO NOTHING")

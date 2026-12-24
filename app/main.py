@@ -57,8 +57,9 @@ async def ask(body: AskRequest):
     if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
         return AskResponse(answer="Hosted mode needs OPENAI_API_KEY. For free local inference, set LLM_PROVIDER=ollama in .env.")
     employee_lookup = bool(re.search(r"\bE\d{2,}\b", question, re.I) and re.search(r"\b(leave|manager)\b", question, re.I))
+    ticket_request = bool(re.search(r"\b(create|open|submit|file)\b.{0,30}\b(ticket|issue)\b", question, re.I))
     server = None
-    if employee_lookup:
+    if employee_lookup or ticket_request:
         server = MCPServerStdio(
             name="employee-directory",
             params={"command": sys.executable, "args": ["-m", "app.employee_mcp"], "cwd": str(ROOT)},
@@ -93,6 +94,7 @@ async def ask(body: AskRequest):
             "If the excerpts do not directly answer the question, say the indexed sources do not specify it and suggest contacting HR or IT. "
             "For personal leave balance or manager questions, use the employee directory MCP tool with the provided employee ID. "
             "Never query or infer data for an employee without an ID. Do not expose other employee records. "
+            "Only create a ticket when the user explicitly asks to create, open, submit, or file one; use the MCP create_ticket tool and confirm its returned ticket ID. "
             "Keep answers concise."
         ),
         tools=tools,
