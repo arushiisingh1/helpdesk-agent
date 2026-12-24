@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>PeopleDesk | HR &amp; IT Helpdesk</title>
+  <style>
+    :root{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;color:#172b3a;background:#f4f7f9}*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px}.card{width:min(760px,100%);background:white;border:1px solid #dce5e9;border-radius:18px;box-shadow:0 18px 55px #11334b12;overflow:hidden}.top{padding:25px 30px;border-bottom:1px solid #e8eef0;display:flex;align-items:center;gap:14px}.mark{width:42px;height:42px;border-radius:13px;background:#087e8b;color:white;display:grid;place-items:center;font-weight:800}.top h1{font-size:19px;margin:0}.top p{font-size:13px;color:#637784;margin:3px 0 0}.content{padding:28px 30px}.intro{font-size:14px;color:#536975;margin:0 0 22px}.composer{display:flex;gap:10px}.composer input{flex:1;min-width:0;border:1px solid #cdd9de;border-radius:10px;padding:14px;font-size:15px}.composer input:focus{outline:2px solid #087e8b55;border-color:#087e8b}.btn{border:0;border-radius:10px;padding:0 17px;background:#087e8b;color:#fff;font-weight:650;cursor:pointer}.btn.secondary{background:#e7f1f2;color:#075f69}.btn:disabled{opacity:.55;cursor:wait}.actions{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:12px}.hint{color:#81919a;font-size:12px}.answer{min-height:80px;margin-top:24px;background:#f6f9fa;border:1px solid #e6edef;border-radius:12px;padding:18px;white-space:pre-wrap;line-height:1.55}.answer.empty{color:#8998a0}.answer .src{display:block;color:#087e8b;font-size:12px;margin-top:12px}.status{font-size:12px;color:#657a85}.foot{padding:15px 30px;border-top:1px solid #e8eef0;color:#83929a;font-size:12px}@media(max-width:540px){body{padding:12px}.content,.top{padding:20px}.composer{flex-wrap:wrap}.composer input{flex-basis:100%;}.composer .btn{height:43px}.actions{align-items:flex-start;flex-direction:column}}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <header class="top"><div class="mark">P</div><div><h1>PeopleDesk</h1><p>HR &amp; IT helpdesk</p></div></header>
+    <section class="content">
+      <p class="intro">Ask about workplace policies, leave, benefits, or IT support. You can type or speak your question.</p>
+      <form id="form" class="composer"><input id="question" autocomplete="off" placeholder="What can I help you with?" aria-label="Your question"><button class="btn" id="send">Ask</button></form>
+      <div class="actions"><button class="btn secondary" id="mic" type="button">🎙 Speak</button><span class="status" id="status" aria-live="polite"></span><button class="btn secondary" id="speak" type="button">🔊 Read answer</button></div>
+      <div class="answer empty" id="answer" aria-live="polite">Your answer will appear here, with policy sources when relevant.</div>
+    </section>
+    <footer class="foot">Employee-specific answers use the employee ID you include. Avoid sharing sensitive personal details.</footer>
+  </main>
+<script>
+const form=document.querySelector('#form'), input=document.querySelector('#question'), answer=document.querySelector('#answer'), status=document.querySelector('#status'), send=document.querySelector('#send');
+form.addEventListener('submit',async e=>{e.preventDefault();const question=input.value.trim();if(!question)return;send.disabled=true;status.textContent='Checking…';answer.classList.remove('empty');answer.textContent='Working on your answer…';try{const r=await fetch('/ask',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({question})});const data=await r.json();answer.textContent=data.answer;status.textContent=data.blocked?'Request blocked by helpdesk guardrails.':'Ready';}catch{answer.textContent='Could not reach the helpdesk. Check that the server is running.';status.textContent='Connection error';}finally{send.disabled=false;}});
+document.querySelector('#speak').onclick=()=>{if(!answer.textContent.trim())return; speechSynthesis.cancel();const utterance=new SpeechSynthesisUtterance(answer.textContent);speechSynthesis.speak(utterance);};
+const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition,mic=document.querySelector('#mic');
+if(SpeechRecognition){const recognition=new SpeechRecognition();recognition.lang=navigator.language||'en-US';recognition.interimResults=false;recognition.onstart=()=>status.textContent='Listening…';recognition.onresult=e=>{input.value=e.results[0][0].transcript;status.textContent='Speech captured. Review and press Ask.';};recognition.onerror=()=>status.textContent='Speech recognition unavailable.';recognition.onend=()=>{if(status.textContent==='Listening…')status.textContent='';};mic.onclick=()=>recognition.start();}else{mic.disabled=true;mic.title='Speech recognition is not supported in this browser';status.textContent='Voice input requires a browser with Web Speech support.';}
+</script>
+</body></html>
