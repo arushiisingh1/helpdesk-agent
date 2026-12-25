@@ -58,6 +58,7 @@ async def ask(body: AskRequest):
         return AskResponse(answer="Hosted mode needs OPENAI_API_KEY. For free local inference, set LLM_PROVIDER=ollama in .env.")
     employee_lookup = bool(re.search(r"\bE\d{2,}\b", question, re.I) and re.search(r"\b(leave|manager)\b", question, re.I))
     ticket_request = bool(re.search(r"\b(create|open|submit|file)\b.{0,30}\b(ticket|issue)\b", question, re.I))
+    policy_context = ""
     server = None
     if employee_lookup or ticket_request:
         server = MCPServerStdio(
@@ -105,4 +106,10 @@ async def ask(body: AskRequest):
             result = await Runner.run(agent, run_input)
     else:
         result = await Runner.run(agent, run_input)
-    return AskResponse(answer=redact_pii(result.final_output))
+    answer = redact_pii(result.final_output)
+    if not employee_lookup and policy_context:
+        sources = sorted(set(re.findall(r"^SOURCE: ([^\r\n]+)", policy_context, re.M)))
+        missing_sources = [source for source in sources if f"[{source}]" not in answer]
+        if missing_sources:
+            answer += "\n\nSources: " + " ".join(f"[{source}]" for source in missing_sources)
+    return AskResponse(answer=answer)
