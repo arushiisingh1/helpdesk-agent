@@ -1,5 +1,4 @@
 import os
-import re
 import sys
 from contextlib import asynccontextmanager
 from pathlib import Path
@@ -13,8 +12,8 @@ from agents.mcp import MCPServerStdio
 from openai import AsyncOpenAI
 
 from app.db import init_db
-from app.guardrails import check_request, redact_pii
-from app.rag import retrieve_policy_context, search_hr_it_policies
+from app.guardrails import NO_POLICY_ANSWER, append_policy_sources, check_request, classify_request, redact_pii
+from app.rag import retrieve_policy_context
 
 load_dotenv()
 ROOT = Path(__file__).resolve().parent.parent
@@ -56,8 +55,9 @@ async def ask(body: AskRequest):
     provider = os.getenv("LLM_PROVIDER", "ollama").lower()
     if provider == "openai" and not os.getenv("OPENAI_API_KEY"):
         return AskResponse(answer="Hosted mode needs OPENAI_API_KEY. For free local inference, set LLM_PROVIDER=ollama in .env.")
-    employee_lookup = bool(re.search(r"\bE\d{2,}\b", question, re.I) and re.search(r"\b(leave|manager)\b", question, re.I))
-    ticket_request = bool(re.search(r"\b(create|open|submit|file)\b.{0,30}\b(ticket|issue)\b", question, re.I))
+    request_kind = classify_request(question)
+    employee_lookup = request_kind == "employee_lookup"
+    ticket_request = request_kind == "ticket_request"
     policy_context = ""
     server = None
     if employee_lookup or ticket_request:
@@ -72,7 +72,7 @@ async def ask(body: AskRequest):
     else:
         policy_context = await retrieve_policy_context(question)
         if not policy_context:
-            return AskResponse(answer="The indexed HR/IT sources do not specify that information. Please contact HR or IT for help.")
+            return AskResponse(answer=NO_POLICY_ANSWER)
         tools = []
         mcp_servers = []
         run_input = (
@@ -108,8 +108,5 @@ async def ask(body: AskRequest):
         result = await Runner.run(agent, run_input)
     answer = redact_pii(result.final_output)
     if not employee_lookup and policy_context:
-        sources = sorted(set(re.findall(r"^SOURCE: ([^\r\n]+)", policy_context, re.M)))
-        missing_sources = [source for source in sources if f"[{source}]" not in answer]
-        if missing_sources:
-            answer += "\n\nSources: " + " ".join(f"[{source}]" for source in missing_sources)
+        answer = append_policy_sources(answer, policy_context)
     return AskResponse(answer=answer)

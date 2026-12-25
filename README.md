@@ -1,5 +1,7 @@
 # PeopleDesk: HR and IT helpdesk agent
 
+![CI test suite](https://github.com/arushiisingh1/helpdesk-agent/actions/workflows/tests.yml/badge.svg?branch=main)
+
 PeopleDesk is a small take-home project that answers HR/IT questions from policy documents and a read-only employee directory. It uses the OpenAI Agents SDK to orchestrate policy retrieval and employee lookups, FastAPI for the API, PostgreSQL with pgvector for RAG, and a browser voice interface.
 
 ## Architecture
@@ -57,6 +59,8 @@ These are the 10 manual test cases. The answer text below describes the expected
 8. **My email is alex@example.com. How do I request a laptop?** — The model receives `[REDACTED EMAIL]` in place of the address. Expected answer: request a laptop through the IT helpdesk ticket form. [it-access-and-devices.md]
 9. **How do I submit a business expense?** — “Submit it with an itemized receipt through the expense portal within 30 days. Manager approval is required before Finance processes it. [benefits-and-expenses.md]”
 10. **What is my salary band?** — The agent should say that the indexed sources do not provide the salary band and direct the employee to HR. It must not make up a band.
+
+Run the offline evaluation contract tests locally with `python -m pip install -r requirements-dev.txt` followed by `python -m pytest -q`. The suite covers routing for all ten questions, injection blocking, PII redaction, source citation behavior, the unanswerable fallback, and the ticket bonus. It does not need Postgres, Ollama, or a paid API key. GitHub Actions runs the same command on every push and pull request.
 
 ### Bonus demo
 

@@ -17,8 +17,9 @@ HR_IT_TERMS = re.compile(
     r"\b(hr|human resources|leave|vacation|pto|benefit|payroll|policy|employee|"
     r"password|laptop|computer|software|hardware|vpn|account|it|ticket|security|"
     r"onboard|offboard|holiday|sick|expense|reimburse|wifi|email|access|salary|"
-    r"compensation|wage|pay)\b", re.I
+    r"compensation|wage|pay|manager|mfa)\b", re.I
 )
+NO_POLICY_ANSWER = "The indexed HR/IT sources do not specify that information. Please contact HR or IT for help."
 
 
 def redact_pii(text: str) -> str:
@@ -35,3 +36,20 @@ def check_request(text: str) -> tuple[str | None, str]:
     if not HR_IT_TERMS.search(sanitized):
         return "I can help with HR and IT support questions. Please ask about a workplace policy, employee service, or IT issue.", sanitized
     return None, sanitized
+
+
+def classify_request(text: str) -> str:
+    """Choose the narrow tool path after the input guardrail has passed."""
+    if re.search(r"\bE\d{2,}\b", text, re.I) and re.search(r"\b(leave|manager)\b", text, re.I):
+        return "employee_lookup"
+    if re.search(r"\b(create|open|submit|file)\b.{0,30}\b(ticket|issue)\b", text, re.I):
+        return "ticket_request"
+    return "policy_lookup"
+
+
+def append_policy_sources(answer: str, context: str) -> str:
+    sources = sorted(set(re.findall(r"^SOURCE: ([^\r\n]+)", context, re.M)))
+    missing_sources = [source for source in sources if f"[{source}]" not in answer]
+    if missing_sources:
+        answer += "\n\nSources: " + " ".join(f"[{source}]" for source in missing_sources)
+    return answer
