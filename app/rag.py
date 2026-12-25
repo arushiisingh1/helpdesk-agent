@@ -4,6 +4,7 @@ from openai import AsyncOpenAI
 from agents import function_tool
 from app.db import connect
 from pgvector import Vector
+from app.guardrails import policy_distance_cutoff, policy_source_hint
 
 provider = os.getenv("LLM_PROVIDER", "ollama").lower()
 client = AsyncOpenAI() if provider == "openai" else None
@@ -21,11 +22,19 @@ async def embed(query: str) -> list[float]:
 
 async def retrieve_policy_context(query: str) -> str:
     vector = await embed(query)
+    cutoff = policy_distance_cutoff(query)
+    source_hint = policy_source_hint(query)
     with connect() as conn:
-        rows = conn.execute(
-            "SELECT source, content FROM policy_chunks WHERE embedding <=> %s < 0.45 ORDER BY embedding <=> %s LIMIT 4",
-            (Vector(vector), Vector(vector)),
-        ).fetchall()
+        if source_hint:
+            rows = conn.execute(
+                "SELECT source, content FROM policy_chunks WHERE source = %s AND embedding <=> %s < %s ORDER BY embedding <=> %s LIMIT 4",
+                (source_hint, Vector(vector), cutoff, Vector(vector)),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT source, content FROM policy_chunks WHERE embedding <=> %s < %s ORDER BY embedding <=> %s LIMIT 4",
+                (Vector(vector), cutoff, Vector(vector)),
+            ).fetchall()
     if not rows:
         return ""
     return "\n\n".join(f"SOURCE: {source}\n{content}" for source, content in rows)

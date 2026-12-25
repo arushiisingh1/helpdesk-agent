@@ -6,6 +6,8 @@ from app.guardrails import (
     append_policy_sources,
     check_request,
     classify_request,
+    policy_distance_cutoff,
+    policy_source_hint,
 )
 
 
@@ -62,3 +64,9 @@ def test_ticket_input_pii_is_redacted_before_routing():
     assert refusal is None
     assert "alex@example.com" not in sanitized
     assert classify_request(sanitized) == "ticket_request"
+
+
+def test_mfa_question_gets_broader_it_policy_retrieval():
+    assert policy_distance_cutoff("What should I do about an MFA prompt?") > policy_distance_cutoff("What is my salary band?")
+    assert policy_source_hint("What should I do about an MFA prompt?") == "it-access-and-devices.md"
+    assert policy_source_hint("How many leave days does E102 have left?") is None

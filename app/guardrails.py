@@ -20,6 +20,8 @@ HR_IT_TERMS = re.compile(
     r"compensation|wage|pay|manager|mfa)\b", re.I
 )
 NO_POLICY_ANSWER = "The indexed HR/IT sources do not specify that information. Please contact HR or IT for help."
+DEFAULT_POLICY_DISTANCE_CUTOFF = 0.45
+IT_ACCESS_DISTANCE_CUTOFF = 0.55
 
 
 def redact_pii(text: str) -> str:
@@ -53,3 +55,17 @@ def append_policy_sources(answer: str, context: str) -> str:
     if missing_sources:
         answer += "\n\nSources: " + " ".join(f"[{source}]" for source in missing_sources)
     return answer
+
+
+def policy_distance_cutoff(question: str) -> float:
+    """Allow a slightly broader vector match for the security/access policy vocabulary."""
+    if re.search(r"\b(mfa|multi[- ]factor|authentication|security|password|compromise|access)\b", question, re.I):
+        return IT_ACCESS_DISTANCE_CUTOFF
+    return DEFAULT_POLICY_DISTANCE_CUTOFF
+
+
+def policy_source_hint(question: str) -> str | None:
+    """Keep access/security questions scoped to their authoritative policy file."""
+    if re.search(r"\b(mfa|multi[- ]factor|authentication|security|password|compromise|access|vpn)\b", question, re.I):
+        return "it-access-and-devices.md"
+    return None
